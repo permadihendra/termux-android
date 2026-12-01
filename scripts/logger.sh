@@ -19,4 +19,3 @@ rotate_log() {
         : > "$LOG_FILE"
     fi
 }
-" path="/Users/920084/android-projects/termux-android/tailscale-watchdog/scripts/logger.sh

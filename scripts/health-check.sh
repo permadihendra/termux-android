@@ -60,4 +60,3 @@ if [ "${0##*/}" = "health-check.sh" ]; then
     run_health_check
     exit $?
 fi
-" path="/Users/920084/android-projects/termux-android/tailscale-watchdog/scripts/health-check.sh

@@ -40,4 +40,3 @@ if [ "${0##*/}" = "recovery.sh" ]; then
     run_recovery
     exit $?
 fi
-" path="/Users/920084/android-projects/termux-android/tailscale-watchdog/scripts/recovery.sh

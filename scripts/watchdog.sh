@@ -53,4 +53,3 @@ while true; do
     fi
     sleep "${CHECK_INTERVAL:-900}"
 done
-" path="/Users/920084/android-projects/termux-android/tailscale-watchdog/scripts/watchdog.sh

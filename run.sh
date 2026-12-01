@@ -7,4 +7,3 @@ case "${1:-start}" in
     status) if [ -f "$BASE/logs/watchdog.lock" ] && kill -0 "$(cat "$BASE/logs/watchdog.lock")" 2>/dev/null; then echo running; else echo stopped; fi;;
     *) echo "usage: $0 {start|stop|status}";;
 esac
-" path="/Users/920084/android-projects/termux-android/tailscale-watchdog/run.sh
