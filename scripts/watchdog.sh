@@ -14,33 +14,50 @@ fi
 echo $$ > "$LOCK"
 trap 'rm -f "$LOCK"; exit' INT TERM EXIT
 
-attempts=0
-last_recovery=0
+next_sleep() {
+    now=$(date +%s)
+    best=""
+    for t in ${SCHEDULE_TIMES:-"06:00 11:00 16:00"}; do
+        hh=${t%%:*}
+        mm=${t##*:}
+        # today's epoch for that time
+        cand=$(date -d "today $hh:$mm" +%s 2>/dev/null)
+        [ -z "$cand" ] && continue
+        if [ "$cand" -le "$now" ]; then
+            cand=$((cand + 86400))
+        fi
+        if [ -z "$best" ] || [ "$cand" -lt "$best" ]; then
+            best=$cand
+        fi
+    done
+    [ -z "$best" ] && best=$((now + 3600))
+    sleep $((best - now))
+}
 
 while true; do
     run_health_check
     rc=$?
     if [ "$rc" -eq 0 ]; then
         attempts=0
-        sleep "${CHECK_INTERVAL:-900}"
+        next_sleep
         continue
     fi
     # Temporary failure: retry
     sleep "${RETRY_DELAY:-30}"
     run_health_check
     rc=$?
-    [ "$rc" -eq 0 ] && { attempts=0; sleep "${CHECK_INTERVAL:-900}"; continue; }
+    [ "$rc" -eq 0 ] && { attempts=0; next_sleep; continue; }
 
     # Confirmed failure
     now=$(date +%s)
     if [ $((now - last_recovery)) -lt "${RECOVERY_COOLDOWN:-1800}" ]; then
         log WARN RECOVERY_COOLDOWN_ACTIVE
-        sleep "${CHECK_INTERVAL:-900}"
+        next_sleep
         continue
     fi
     if [ "$attempts" -ge "${MAX_RECOVERY_ATTEMPTS:-2}" ]; then
         log WARN MAX_RECOVERY_ATTEMPTS_REACHED
-        sleep "${CHECK_INTERVAL:-900}"
+        next_sleep
         continue
     fi
     . "$BASE/scripts/recovery.sh"
@@ -51,5 +68,5 @@ while true; do
     if [ "$rc" -eq 0 ]; then
         attempts=0
     fi
-    sleep "${CHECK_INTERVAL:-900}"
+    next_sleep
 done
