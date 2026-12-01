@@ -2,6 +2,7 @@
 # logger.sh — consistent logging and basic rotation
 
 LOG_DIR="$(cd "$(dirname "$0")/.." && pwd)/logs"
+mkdir -p "$LOG_DIR"
 LOG_FILE="$LOG_DIR/watchdog.log"
 
 log() {
