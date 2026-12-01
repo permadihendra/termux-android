@@ -1,0 +1,21 @@
+# Credentials / secrets
+.env
+.env.*
+*.key
+*.pem
+*.p12
+*.secret
+secrets/
+credentials/
+
+# Logs and runtime state
+logs/*.log
+logs/*.lock
+*.log
+
+# OS / editor
+.DS_Store
+Thumbs.db
+.idea/
+.vscode/
+" path="/Users/920084/android-projects/termux-android/.gitignore
