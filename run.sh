@@ -4,22 +4,30 @@ BASE="$(cd "$(dirname "$0")" && pwd)"
 LOCK="$BASE/logs/watchdog.lock"
 PATTERN="scripts/watchdog.sh"
 
-pids() {
-    pgrep -f "$PATTERN" 2>/dev/null
+# List only root watchdog PIDs: exclude transient $(...) subshells that
+# inherit the same command line (their parent is also a matching PID).
+main_pids() {
+    all=$(pgrep -f "$PATTERN" 2>/dev/null | tr '\n' ' ')
+    for p in $all; do
+        ppid=$(ps -o ppid= -p "$p" 2>/dev/null | tr -d ' ')
+        case " $all " in
+            *" $ppid "*) ;;      # parent is a watchdog -> this is a subshell
+            *) echo "$p" ;;      # parent is not -> this is the root
+        esac
+    done
 }
 
 count_running() {
-    pids | wc -l | tr -d ' '
+    main_pids | wc -l | tr -d ' '
 }
 
 kill_all() {
-    # Kill every matching PID explicitly (pkill is unreliable on some builds).
-    for pid in $(pids); do
+    for pid in $(main_pids); do
         kill -9 "$pid" 2>/dev/null
     done
     sleep 1
-    # Second pass for anything that ignored TERM or respawned.
-    for pid in $(pids); do
+    # second pass for any stragglers
+    for pid in $(main_pids); do
         kill -9 "$pid" 2>/dev/null
     done
     sleep 1
@@ -33,15 +41,14 @@ start_one() {
 
 case "${1:-start}" in
     start)
-        # Chain: inspect status, clear any existing instances, then start one.
         n=$(count_running)
         if [ "$n" -ge 1 ]; then
-            echo "found $n instance(s): $(pids | tr '\n' ' ')"
+            echo "found $n instance(s): $(main_pids | tr '\n' ' ')"
             kill_all
         fi
         rm -f "$LOCK"
         start_one
-        echo "now running: $(count_running) instance(s) pid $(pids | tr '\n' ' ')"
+        echo "now running: $(count_running) instance(s) pid $(main_pids | tr '\n' ' ')"
         ;;
     stop)
         kill_all
@@ -56,9 +63,9 @@ case "${1:-start}" in
     status)
         n=$(count_running)
         if [ "$n" -eq 1 ]; then
-            echo "running (1 instance, pid $(pids))"
+            echo "running (1 instance, pid $(main_pids))"
         elif [ "$n" -gt 1 ]; then
-            echo "ERROR: $n instances running: $(pids | tr '\n' ' ')"
+            echo "ERROR: $n instances running: $(main_pids | tr '\n' ' ')"
         else
             echo stopped
         fi
