@@ -7,12 +7,23 @@ BASE="$(cd "$(dirname "$0")/.." && pwd)"
 . "$BASE/scripts/health-check.sh"
 
 LOCK="$BASE/logs/watchdog.lock"
-if [ -f "$LOCK" ] && kill -0 "$(cat "$LOCK")" 2>/dev/null; then
-    echo "watchdog already running" >&2
-    exit 1
+if command -v flock >/dev/null 2>&1; then
+    exec 9>"$LOCK"
+    if ! flock -n 9; then
+        echo "watchdog already running" >&2
+        exit 1
+    fi
+else
+    if [ -f "$LOCK" ] && kill -0 "$(cat "$LOCK")" 2>/dev/null; then
+        echo "watchdog already running" >&2
+        exit 1
+    fi
 fi
 echo $$ > "$LOCK"
 trap 'rm -f "$LOCK"; exit' INT TERM EXIT
+
+attempts=0
+last_recovery=0
 
 next_sleep() {
     now=$(date +%s)

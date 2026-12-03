@@ -20,13 +20,18 @@ case "${1:-start}" in
         echo "started (pid $!)"
         ;;
     stop)
+        pkill -f "$BASE/scripts/watchdog.sh" 2>/dev/null
         if is_running; then
-            kill "$(cat "$LOCK")" 2>/dev/null && echo stopped
-        else
-            echo "not running"
+            kill "$(cat "$LOCK")" 2>/dev/null
         fi
         rm -f "$LOCK"
         command -v termux-wake-unlock >/dev/null 2>&1 && termux-wake-unlock
+        echo stopped
+        ;;
+    restart)
+        "$0" stop
+        sleep 1
+        "$0" start
         ;;
     status)
         if is_running; then echo "running (pid $(cat "$LOCK"))"; else echo stopped; fi
