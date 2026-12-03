@@ -2,28 +2,34 @@
 # run.sh — entry point
 BASE="$(cd "$(dirname "$0")" && pwd)"
 LOCK="$BASE/logs/watchdog.lock"
+PATTERN="scripts/watchdog.sh"
 
-is_running() {
-    [ -f "$LOCK" ] && kill -0 "$(cat "$LOCK")" 2>/dev/null
+count_running() {
+    pgrep -f "$PATTERN" 2>/dev/null | wc -l | tr -d ' '
+}
+
+start_one() {
+    # Keep Termux alive in background (prevents CPU suspension / Doze).
+    command -v termux-wake-lock >/dev/null 2>&1 && termux-wake-lock
+    # Detach so the loop survives closing the Termux session.
+    nohup sh "$BASE/scripts/watchdog.sh" >/dev/null 2>&1 &
+    echo "started (pid $!)"
 }
 
 case "${1:-start}" in
     start)
-        if is_running; then
-            echo "already running (pid $(cat "$LOCK"))"
-            exit 0
+        n=$(count_running)
+        if [ "$n" -ge 1 ]; then
+            # Guarantee a single instance: clear any stray/old duplicates.
+            echo "found $n running instance(s); cleaning up"
+            pkill -f "$PATTERN" 2>/dev/null
+            sleep 1
         fi
-        # Keep Termux alive in background (prevents CPU suspension / Doze).
-        command -v termux-wake-lock >/dev/null 2>&1 && termux-wake-lock
-        # Detach so the loop survives closing the Termux session.
-        nohup sh "$BASE/scripts/watchdog.sh" >/dev/null 2>&1 &
-        echo "started (pid $!)"
+        rm -f "$LOCK"
+        start_one
         ;;
     stop)
-        pkill -f 'scripts/watchdog.sh' 2>/dev/null
-        if is_running; then
-            kill "$(cat "$LOCK")" 2>/dev/null
-        fi
+        pkill -f "$PATTERN" 2>/dev/null
         rm -f "$LOCK"
         command -v termux-wake-unlock >/dev/null 2>&1 && termux-wake-unlock
         echo stopped
@@ -34,9 +40,16 @@ case "${1:-start}" in
         "$0" start
         ;;
     status)
-        if is_running; then echo "running (pid $(cat "$LOCK"))"; else echo stopped; fi
+        n=$(count_running)
+        if [ "$n" -eq 1 ]; then
+            echo "running (1 instance, pid $(pgrep -f "$PATTERN" 2>/dev/null))"
+        elif [ "$n" -gt 1 ]; then
+            echo "ERROR: $n instances running: $(pgrep -f "$PATTERN" 2>/dev/null | tr '\n' ' ')"
+        else
+            echo stopped
+        fi
         ;;
     *)
-        echo "usage: $0 {start|stop|status}"
+        echo "usage: $0 {start|stop|restart|status}"
         ;;
 esac
