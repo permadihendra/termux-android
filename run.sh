@@ -20,7 +20,7 @@ case "${1:-start}" in
         echo "started (pid $!)"
         ;;
     stop)
-        pkill -f "$BASE/scripts/watchdog.sh" 2>/dev/null
+        pkill -f 'scripts/watchdog.sh' 2>/dev/null
         if is_running; then
             kill "$(cat "$LOCK")" 2>/dev/null
         fi
