@@ -1,14 +1,8 @@
 #!/bin/sh
 # adb-wifi.sh — enable / discover / connect wireless ADB (non-rooted).
-# Port discovery uses rish (Shizuku shell) and never calls adb.
+# Uses rish (Shizuku shell) to toggle wireless debugging and read its port.
 #
-# Discovery order:
-#   1) ADB_PORT override from config
-#   2) AdbDebuggingManager logcat: "Received tls port=NNNNN"  (authoritative)
-#   3) rish `ss -tln`: wildcard LISTEN ports (exclude known local services)
-#   4) rish `cat /proc/net/tcp[6]`: wildcard LISTEN ports
-#
-# Subcommands: enable | port | connect | status
+# Subcommands: enable | port | connect | up | status
 
 BASE="$(cd "$(dirname "$0")/.." && pwd)"
 CONF="$BASE/config/watchdog.conf"
@@ -27,15 +21,6 @@ rsh() { "$RISH" -c "$*" 2>/dev/null; }
 # Ports we know are not wireless-adb (local adb server, vnc, ssh).
 EXCLUDE_PORTS="${EXCLUDE_PORTS:-5037 5800 5900 8022}"
 
-enable_wireless_debug() {
-    if ! have "$RISH"; then
-        echo "ERROR: rish not available (Shizuku not running?)" >&2
-        return 1
-    fi
-    rsh "settings put global adb_wifi_enabled 1" >/dev/null 2>&1
-    sleep 3
-}
-
 port_from_logcat() {
     have "$RISH" || return 1
     p=$(rsh "logcat -d -s AdbDebuggingManager" \
@@ -48,6 +33,11 @@ port_from_logcat() {
 is_excluded() {
     for e in $EXCLUDE_PORTS; do [ "$1" = "$e" ] && return 0; done
     return 1
+}
+
+# Is a port currently listening (per live ss)?
+is_listening() {
+    rsh "ss -tln" | awk '{print $4}' | sed 's/.*://' | grep -qx "$1"
 }
 
 ports_from_ss() {
@@ -70,36 +60,68 @@ pick_port() {
         is_excluded "$p" || echo "$p"
     done)
     eph=$(printf '%s\n' "$filtered" | awk '$1>=30000' | sort -n | tail -n 1)
-    if [ -n "$eph" ]; then echo "$eph"; return 0; fi
+    [ -n "$eph" ] && { echo "$eph"; return 0; }
     last=$(printf '%s\n' "$filtered" | grep -E '^[0-9]+$' | sort -n | tail -n 1)
-    [ -n "$last" ] && echo "$last" && return 0
+    [ -n "$last" ] && { echo "$last"; return 0; }
     return 1
 }
 
 discover_port() {
     [ -n "$ADB_PORT" ] && { echo "$ADB_PORT"; return 0; }
 
-    p=$(port_from_logcat); [ -n "$p" ] && { echo "$p"; return 0; }
+    # Prefer a logcat port that is actually listening right now.
+    lp=$(port_from_logcat)
+    if [ -n "$lp" ] && is_listening "$lp"; then echo "$lp"; return 0; fi
+
     p=$(pick_port "$(ports_from_ss)"); [ -n "$p" ] && { echo "$p"; return 0; }
     p=$(pick_port "$(ports_from_proc)"); [ -n "$p" ] && { echo "$p"; return 0; }
+    [ -n "$lp" ] && { echo "$lp"; return 0; }
+    return 1
+}
+
+# Wait up to ~20s for a listening port.
+wait_for_port() {
+    i=0
+    while [ "$i" -lt 10 ]; do
+        p=$(discover_port)
+        [ -n "$p" ] && { echo "$p"; return 0; }
+        sleep 2
+        i=$((i + 1))
+    done
+    return 1
+}
+
+enable_wireless_debug() {
+    if ! have "$RISH"; then
+        echo "ERROR: rish not available (Shizuku not running?)" >&2
+        return 1
+    fi
+    rsh "settings put global adb_wifi_enabled 1" >/dev/null 2>&1
+    port=$(wait_for_port)
+    if [ -n "$port" ]; then
+        echo "wireless debugging on, port $port"
+        return 0
+    fi
+    echo "WARN: enabled flag set, but no listening port found" >&2
     return 1
 }
 
 connect_adb() {
     have adb || { echo "ERROR: adb not installed (pkg install android-tools)" >&2; return 1; }
-    port=$(discover_port) || { echo "ERROR: could not discover ADB port" >&2; return 1; }
+    port=$1
+    [ -n "$port" ] || port=$(discover_port)
+    [ -n "$port" ] || { echo "ERROR: could not discover ADB port" >&2; return 1; }
     echo "ADB port: $port"
 
     out=$(adb connect "$ADB_HOST:$port" 2>&1)
     rc=$?
-    if [ "$rc" -ne 0 ] && [ -z "$out" ] && [ "$rc" -ge 128 ]; then
-        echo "ERROR: adb crashed (signal $((rc-128))). The Termux android-tools build is broken;" >&2
-        echo "       try: pkg install --reinstall android-tools  (or a newer adb build)" >&2
+    if [ "$rc" -ge 128 ] && [ -z "$out" ]; then
+        echo "ERROR: adb crashed (signal $((rc - 128))); reinstall android-tools" >&2
         return 1
     fi
     case "$out" in
         *"connected to"*) ;;
-        *) echo "$out" >&2 ;;
+        *) [ -n "$out" ] && echo "$out" >&2 ;;
     esac
     if adb devices 2>/dev/null | grep -q "$ADB_HOST:$port[[:space:]].*device"; then
         echo "connected $ADB_HOST:$port"
@@ -122,6 +144,13 @@ case "${1:-}" in
     enable)  enable_wireless_debug;;
     port)    discover_port;;
     connect) connect_adb;;
+    up)
+        port=$(enable_wireless_debug | sed -n 's/.*port \([0-9]*\).*/\1/p')
+        connect_adb "$port"
+        ;;
     status)  status_adb;;
-    *) echo "usage: $0 {enable|port|connect|status}"; exit 1;;
+    *)
+        echo "usage: $0 {enable|port|connect|up|status}"
+        exit 1
+        ;;
 esac
