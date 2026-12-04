@@ -82,8 +82,8 @@ case "${1:-start}" in
         ;;
     restart)
         check_config || exit 1
-        "$0" stop
-        "$0" start
+        sh "$BASE/run.sh" stop
+        sh "$BASE/run.sh" start
         ;;
     status)
         n=$(count_running)
