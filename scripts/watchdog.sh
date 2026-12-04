@@ -53,31 +53,33 @@ while true; do
         next_sleep
         continue
     fi
-    # Temporary failure: retry
+
+    # Temporary failure: quick retry before declaring a confirmed failure.
     sleep "${RETRY_DELAY:-30}"
     run_health_check
     rc=$?
-    [ "$rc" -eq 0 ] && { attempts=0; next_sleep; continue; }
+    if [ "$rc" -eq 0 ]; then
+        attempts=0
+        next_sleep
+        continue
+    fi
 
-    # Confirmed failure
+    # Confirmed failure: decide whether recovery is allowed.
     now=$(date +%s)
     if [ $((now - last_recovery)) -lt "${RECOVERY_COOLDOWN:-1800}" ]; then
         log WARN RECOVERY_COOLDOWN_ACTIVE
-        next_sleep
-        continue
-    fi
-    if [ "$attempts" -ge "${MAX_RECOVERY_ATTEMPTS:-2}" ]; then
+    elif [ "$attempts" -ge "${MAX_RECOVERY_ATTEMPTS:-2}" ]; then
         log WARN MAX_RECOVERY_ATTEMPTS_REACHED
-        next_sleep
-        continue
+    else
+        . "$BASE/scripts/recovery.sh"
+        run_recovery
+        rc=$?
+        attempts=$((attempts + 1))
+        last_recovery=$(date +%s)
+        [ "$rc" -eq 0 ] && attempts=0
     fi
-    . "$BASE/scripts/recovery.sh"
-    run_recovery
-    rc=$?
-    attempts=$((attempts + 1))
-    last_recovery=$(date +%s)
-    if [ "$rc" -eq 0 ]; then
-        attempts=0
-    fi
-    next_sleep
+
+    # Still unhealthy: keep rechecking frequently until healthy,
+    # then the next healthy pass resumes the normal schedule.
+    sleep "${FAILURE_RETRY_INTERVAL:-600}"
 done
