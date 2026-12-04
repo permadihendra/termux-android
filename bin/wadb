@@ -1,4 +1,17 @@
 #!/bin/sh
 # wadb — short command for scripts/adb-wifi.sh
-DIR="$(cd "$(dirname "$0")/.." && pwd)"
+SELF="$0"
+# Resolve symlinks so this works when linked from $PREFIX/bin.
+if command -v readlink >/dev/null 2>&1 && readlink -f "$SELF" >/dev/null 2>&1; then
+    SELF="$(readlink -f "$SELF")"
+else
+    while [ -L "$SELF" ]; do
+        link="$(readlink "$SELF")"
+        case "$link" in
+            /*) SELF="$link" ;;
+            *)  SELF="$(cd "$(dirname "$SELF")" && pwd)/$link" ;;
+        esac
+    done
+fi
+DIR="$(cd "$(dirname "$SELF")/.." && pwd)"
 exec sh "$DIR/scripts/adb-wifi.sh" "$@"
