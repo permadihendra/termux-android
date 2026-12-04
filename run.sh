@@ -4,6 +4,20 @@ BASE="$(cd "$(dirname "$0")" && pwd)"
 LOCK="$BASE/logs/watchdog.lock"
 PATTERN="scripts/watchdog.sh"
 
+check_config() {
+    [ -f "$BASE/config/watchdog.conf" ] || { echo "ERROR: config/watchdog.conf missing"; return 1; }
+    . "$BASE/config/watchdog.conf"
+    if [ -z "${TAILSCALE_PEER_IP:-}" ]; then
+        echo "ERROR: TAILSCALE_PEER_IP is not set in config/watchdog.conf"
+        echo "       Set it to your trusted peer's 100.x.x.x address."
+        return 1
+    fi
+    if [ "${TAILSCALE_PEER_IP#100.}" = "$TAILSCALE_PEER_IP" ]; then
+        echo "WARN: TAILSCALE_PEER_IP='$TAILSCALE_PEER_IP' does not look like a Tailscale 100.x address"
+    fi
+    return 0
+}
+
 # List only root watchdog PIDs: exclude transient $(...) subshells that
 # inherit the same command line (their parent is also a matching PID).
 main_pids() {
@@ -41,6 +55,7 @@ start_one() {
 
 case "${1:-start}" in
     start)
+        check_config || exit 1
         n=$(count_running)
         if [ "$n" -ge 1 ]; then
             echo "found $n instance(s): $(main_pids | tr '\n' ' ')"
@@ -57,6 +72,7 @@ case "${1:-start}" in
         echo "stopped (remaining: $(count_running))"
         ;;
     restart)
+        check_config || exit 1
         "$0" stop
         "$0" start
         ;;
