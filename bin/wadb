@@ -1,0 +1,4 @@
+#!/bin/sh
+# wadb — short command for scripts/adb-wifi.sh
+DIR="$(cd "$(dirname "$0")/.." && pwd)"
+exec sh "$DIR/scripts/adb-wifi.sh" "$@"

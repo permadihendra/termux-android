@@ -25,6 +25,31 @@ sh run.sh stop
 
 Checks run at `SCHEDULE_TIMES` (default `06:00 11:00 16:00`) in `config/watchdog.conf`.
 
+## Install `wadb` command
+
+```
+sh install.sh
+wadb help
+```
+
+`install.sh` symlinks `bin/wadb` into `$PREFIX/bin` (or `~/.local/bin`), so
+`git pull` keeps it current. Uninstall with:
+
+```
+sh uninstall.sh
+```
+
+Wireless ADB commands:
+
+```
+wadb enable    # enable wireless debugging, wait, print live port
+wadb port      # show current port
+wadb connect   # adb connect to discovered port
+wadb up        # enable + connect
+wadb status    # adb devices
+wadb help
+```
+
 ## Survive in background
 
 `run.sh start` automatically:

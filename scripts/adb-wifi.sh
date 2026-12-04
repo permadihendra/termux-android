@@ -140,6 +140,24 @@ connect_adb() {
 
 status_adb() { have adb && adb devices 2>/dev/null; }
 
+usage() {
+    cat <<'EOF'
+wadb — wireless ADB helper (non-rooted, via Shizuku/rish)
+
+Usage: wadb <command>
+
+Commands:
+  enable    Enable wireless debugging, wait for the port, print it
+  port      Show the current wireless-debugging port
+  connect   Connect the local adb client to the discovered port
+  up        enable + connect in one shot
+  status    Show adb devices
+  help      Show this help
+
+Configure via config/watchdog.conf (ADB_HOST, ADB_PORT, RISH).
+EOF
+}
+
 case "${1:-}" in
     enable)  enable_wireless_debug;;
     port)    discover_port;;
@@ -149,8 +167,6 @@ case "${1:-}" in
         connect_adb "$port"
         ;;
     status)  status_adb;;
-    *)
-        echo "usage: $0 {enable|port|connect|up|status}"
-        exit 1
-        ;;
+    help|-h|--help) usage;;
+    *) usage; exit 1;;
 esac
