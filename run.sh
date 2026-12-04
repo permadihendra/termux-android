@@ -5,8 +5,17 @@ LOCK="$BASE/logs/watchdog.lock"
 PATTERN="scripts/watchdog.sh"
 
 check_config() {
-    [ -f "$BASE/config/watchdog.conf" ] || { echo "ERROR: config/watchdog.conf missing"; return 1; }
-    . "$BASE/config/watchdog.conf"
+    CONF="$BASE/config/watchdog.conf"
+    if [ ! -f "$CONF" ]; then
+        if [ -f "$BASE/config/watchdog.conf.example" ]; then
+            cp "$BASE/config/watchdog.conf.example" "$CONF"
+            echo "created config/watchdog.conf from example"
+        else
+            echo "ERROR: config/watchdog.conf and .example both missing"
+            return 1
+        fi
+    fi
+    . "$CONF"
     if [ -z "${TAILSCALE_PEER_IP:-}" ]; then
         echo "ERROR: TAILSCALE_PEER_IP is not set in config/watchdog.conf"
         echo "       Set it to your trusted peer's 100.x.x.x address."

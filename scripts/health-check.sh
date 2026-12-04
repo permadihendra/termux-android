@@ -56,7 +56,10 @@ run_health_check() {
 
 # Allow sourcing or direct execution
 if [ "${0##*/}" = "health-check.sh" ]; then
-    . "$(dirname "$0")/../config/watchdog.conf" 2>/dev/null
+    _d="$(dirname "$0")/.."
+    _c="$_d/config/watchdog.conf"
+    [ -f "$_c" ] || _c="$_d/config/watchdog.conf.example"
+    . "$_c" 2>/dev/null
     run_health_check
     exit $?
 fi

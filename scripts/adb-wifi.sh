@@ -6,7 +6,10 @@
 # Subcommands: enable | port | connect | status
 
 BASE="$(cd "$(dirname "$0")/.." && pwd)"
-. "$BASE/config/watchdog.conf" 2>/dev/null
+BASE="$(cd "$(dirname "$0")/.." && pwd)"
+CONF="$BASE/config/watchdog.conf"
+[ -f "$CONF" ] || CONF="$BASE/config/watchdog.conf.example"
+. "$CONF"
 . "$BASE/scripts/logger.sh" 2>/dev/null
 
 ADB_HOST="${ADB_HOST:-127.0.0.1}"

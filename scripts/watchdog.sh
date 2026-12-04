@@ -2,7 +2,9 @@
 # watchdog.sh — main monitoring and decision loop
 
 BASE="$(cd "$(dirname "$0")/.." && pwd)"
-. "$BASE/config/watchdog.conf"
+CONF="$BASE/config/watchdog.conf"
+[ -f "$CONF" ] || CONF="$BASE/config/watchdog.conf.example"
+. "$CONF"
 . "$BASE/scripts/logger.sh"
 . "$BASE/scripts/health-check.sh"
 

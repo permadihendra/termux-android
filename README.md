@@ -5,7 +5,8 @@ Lightweight Tailscale watchdog for Termux, per `AGENT.md`.
 ## Layout
 
 ```
-config/watchdog.conf   configuration
+config/watchdog.conf.example   tracked defaults (copy to watchdog.conf)
+config/watchdog.conf           local config, not tracked (device IP etc.)
 scripts/health-check.sh  connectivity/VPN diagnostics
 scripts/recovery.sh      controlled recovery
 scripts/watchdog.sh      main loop (scheduled checks)

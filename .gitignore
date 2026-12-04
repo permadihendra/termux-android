@@ -18,3 +18,6 @@ logs/*.lock
 Thumbs.db
 .idea/
 .vscode/
+
+# Live config (device-specific, not tracked)
+config/watchdog.conf
