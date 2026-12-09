@@ -28,3 +28,9 @@ ADB_HOST="127.0.0.1"
 # Leave empty to auto-discover the random wireless-debug port;
 # set a number only when using a fixed/legacy port.
 ADB_PORT=""
+
+# wadb doctor (scripts/doctor.sh) service recovery.
+SSH_PORT="8022"
+SHIZUKU_WAIT="30"     # seconds to wait for Shizuku/rish to come up
+SSHD_WAIT="10"        # seconds to wait for sshd to listen
+TAILSCALE_WAIT="8"    # seconds to wait for the peer after relaunching Tailscale

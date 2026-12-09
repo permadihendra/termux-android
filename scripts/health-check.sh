@@ -42,16 +42,33 @@ run_health_check() {
         log WARN INTERNET_UNAVAILABLE
         return 1
     fi
-    if ! check_vpn_iface || ! check_tailscale_ip; then
-        log WARN VPN_UNAVAILABLE
-        return 2
+
+    vpn_ok=0
+    check_vpn_iface && check_tailscale_ip && vpn_ok=1
+
+    peer_ok=0
+    if [ -n "${TAILSCALE_PEER_IP:-}" ]; then
+        check_peer && peer_ok=1
     fi
-    if ! check_peer; then
-        log WARN PEER_UNREACHABLE
-        return 3
+
+    # Peer reachability is the functional test. Interface inspection is
+    # unreliable on newer Android (ifconfig/ip can be denied), so a reachable
+    # peer is enough to call Tailscale healthy even when iface checks fail.
+    if [ "$vpn_ok" -eq 1 ]; then
+        if [ -n "${TAILSCALE_PEER_IP:-}" ] && [ "$peer_ok" -ne 1 ]; then
+            # Phone's VPN is up; the peer being down is not our failure to fix.
+            log WARN PEER_UNREACHABLE
+            return 3
+        fi
+        log INFO HEALTHY
+        return 0
     fi
-    log INFO HEALTHY
-    return 0
+    if [ "$peer_ok" -eq 1 ]; then
+        log INFO HEALTHY
+        return 0
+    fi
+    log WARN VPN_UNAVAILABLE
+    return 2
 }
 
 # Allow sourcing or direct execution

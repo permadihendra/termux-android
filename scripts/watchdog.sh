@@ -66,6 +66,14 @@ while true; do
         continue
     fi
 
+    # A dead peer is not the phone's Tailscale failing. Do not restart the VPN
+    # for it; keep checking until the peer comes back.
+    if [ "$rc" -eq 3 ]; then
+        log WARN PEER_UNREACHABLE_NO_RECOVERY
+        sleep "${FAILURE_RETRY_INTERVAL:-600}"
+        continue
+    fi
+
     # Confirmed failure: decide whether recovery is allowed.
     now=$(date +%s)
     if [ $((now - last_recovery)) -lt "${RECOVERY_COOLDOWN:-1800}" ]; then

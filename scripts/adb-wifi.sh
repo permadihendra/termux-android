@@ -5,6 +5,7 @@
 # Subcommands: enable | port | connect | up | status
 
 BASE="$(cd "$(dirname "$0")/.." && pwd)"
+DOCTOR="$BASE/scripts/doctor.sh"
 CONF="$BASE/config/watchdog.conf"
 [ -f "$CONF" ] || CONF="$BASE/config/watchdog.conf.example"
 . "$CONF" 2>/dev/null
@@ -142,31 +143,39 @@ status_adb() { have adb && adb devices 2>/dev/null; }
 
 usage() {
     cat <<'EOF'
-wadb — wireless ADB helper (non-rooted, via Shizuku/rish)
+wadb — remote-access doctor + wireless ADB helper (non-rooted)
 
-Usage: wadb <command>
+Usage: wadb [command]
 
 Commands:
+  (none)    Full check and auto-fix: Tailscale, Shizuku/rish, ADB port,
+            sshd, watchdog. Use this after a reboot or network change.
+  doctor    Same as no command (check + fix)
+  check     Report only, change nothing
+  status    Same as check
+  devices   Show `adb devices`
   enable    Enable wireless debugging, wait for the port, print it
-  port      Show the current wireless-debugging port
-  connect   Connect the local adb client to the discovered port
+  port      Show the current ADB port (configured, else discovered)
+  connect   Connect the local adb client to the ADB port
   up        enable + connect in one shot
-  status    Show adb devices
   help      Show this help
 
-Configure via config/watchdog.conf (ADB_HOST, ADB_PORT, RISH).
+Configure via config/watchdog.conf (ADB_HOST, ADB_PORT, RISH, SSH_PORT,
+SHIZUKU_WAIT, SSHD_WAIT, TAILSCALE_WAIT).
 EOF
 }
 
 case "${1:-}" in
-    enable)  enable_wireless_debug;;
-    port)    discover_port;;
-    connect) connect_adb;;
+    ""|doctor|fix) sh "$DOCTOR" fix;;
+    check|status)  sh "$DOCTOR" check;;
+    devices)       status_adb;;
+    enable)        enable_wireless_debug;;
+    port)          discover_port;;
+    connect)       connect_adb;;
     up)
         port=$(enable_wireless_debug | sed -n 's/.*port \([0-9]*\).*/\1/p')
         connect_adb "$port"
         ;;
-    status)  status_adb;;
     help|-h|--help) usage;;
     *) usage; exit 1;;
 esac

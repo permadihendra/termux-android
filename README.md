@@ -11,9 +11,60 @@ scripts/health-check.sh  connectivity/VPN diagnostics
 scripts/recovery.sh      controlled recovery
 scripts/watchdog.sh      main loop (scheduled checks)
 scripts/logger.sh        logging + rotation
+scripts/adb-wifi.sh      wadb commands (doctor + ADB helper)
+scripts/doctor.sh        full check + auto-fix of local services
 run.sh                   start / stop / status
 boot/start-watchdog.sh   Termux:Boot startup helper
 ```
+
+## Daily use: `wadb`
+
+Run `wadb` with no arguments after a reboot or a network change. It checks the
+whole stack and starts/restarts whatever is down:
+
+```
+$ wadb
+wadb doctor (fix)
+Tailscale
+  [ OK ] interface up, peer 100.x.x.x reachable
+Shizuku / rish
+  [ OK ] rish works (uid 2000)
+ADB over TCP
+  [ OK ] port 5577 listening
+SSH server
+  [ OK ] sshd listening on 8022 (pid 12345)
+Tailscale watchdog
+  [ OK ] running (1 instance, pid 12346)
+
+All good.
+```
+
+What it checks and recovers:
+
+| Check | Recovery if down |
+|---|---|
+| Tailscale | relaunch the app (only when the VPN itself is down) |
+| Shizuku / rish | `shizuku-start`, wait up to `SHIZUKU_WAIT` |
+| ADB-over-TCP port | restart Shizuku to reopen the port |
+| sshd | `service-daemon start` + `sv up sshd`, fallback `sshd` |
+| watchdog | `run.sh start` |
+
+Commands:
+
+```
+wadb                 # check + fix (same as `wadb doctor`)
+wadb doctor          # check + fix
+wadb check           # report only
+wadb status          # report only
+wadb devices         # adb devices
+wadb enable|port|connect|up   # wireless ADB helpers
+wadb help
+```
+
+A dead peer is reported as `[WARN]` and does **not** restart Tailscale; only a
+genuinely down VPN triggers recovery. Interface checks are best-effort because
+`ifconfig`/`ip` can be denied on newer Android, so peer reachability is the
+authoritative test.
 
 ## Usage
 
@@ -43,10 +94,10 @@ Wireless ADB commands:
 
 ```
 wadb enable    # enable wireless debugging, wait, print live port
-wadb port      # show current port
-wadb connect   # adb connect to discovered port
+wadb port      # show current port (ADB_PORT, else discovered)
+wadb connect   # adb connect to the port
 wadb up        # enable + connect
-wadb status    # adb devices
+wadb devices   # adb devices
 wadb help
 ```
 
